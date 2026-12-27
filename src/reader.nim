@@ -93,6 +93,15 @@ proc readCpuInfo*(): CpuInfo =
       return result
   raise newException(ValueError, "missing required cpuinfo fields")
 
+proc displayCpuInfo*(cpu: CpuInfo) =
+  echo fmt """
+  --------
+  CPU INFO
+  --------
+  Model -> {cpu.model}
+  Cores -> {cpu.cores}
+  Siblings -> {cpu.siblings}
+  """
 
 proc readCpuSnapshot*(): CpuSnapshot =
   for line in lines("/proc/stat"):
@@ -117,13 +126,32 @@ proc cpuUsage*(previous, current: CpuSnapshot): float =
 
   return busyDifference / totalDifference * 100
 
+  #UPTIME
+proc readUptime*(): int =
+  let contents = readFile("/proc/uptime")
+  result = contents.splitWhitespace()[0].parseFloat().int()
 
-proc displayCpuInfo*(cpu: CpuInfo) =
+proc formatUptime*(uptime: int): string =
+  var remaining = uptime
+  let days = uptime div 86400
+  remaining = uptime mod 86400
+  let hours = remaining div 3600
+  remaining = remaining mod 3600
+  let minutes = remaining div 60
+  let seconds = remaining mod 60
+
+  fmt "{days} days, {hours} hrs, {minutes} mins, {seconds} sec"
+
+
+proc displayUptime*(uptime: int) =
+  let formattedString = formatUptime(uptime)
   echo fmt """
-  --------
-  CPU INFO
-  --------
-  Model -> {cpu.model}
-  Cores -> {cpu.cores}
-  Siblings -> {cpu.siblings}
-  """
+  ------
+  UPTIME
+  ------
+  Total Seconds -> {uptime}s
+  {formattedString}
+    """
+
+proc readHostname*(): string =
+  return readFile("/proc/sys/kernel/hostname")
