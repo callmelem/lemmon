@@ -28,7 +28,7 @@ proc percentage*(mem: MemoryInfo): float =
 proc kbToGb(kb: int): float =
   return (kb / 1024) / 1024
 
-proc displayMemoryCli*(mem: MemoryInfo) =
+proc displayMemoryInfo*(mem: MemoryInfo) =
 
   echo fmt """
   ------------
@@ -93,15 +93,6 @@ proc readCpuInfo*(): CpuInfo =
       return result
   raise newException(ValueError, "missing required cpuinfo fields")
 
-proc displayCpuInfo*(cpu: CpuInfo) =
-  echo fmt """
-  --------
-  CPU INFO
-  --------
-  Model -> {cpu.model}
-  Cores -> {cpu.cores}
-  Siblings -> {cpu.siblings}
-  """
 
 proc readCpuSnapshot*(): CpuSnapshot =
   for line in lines("/proc/stat"):
@@ -125,3 +116,14 @@ proc cpuUsage*(previous, current: CpuSnapshot): float =
     return 0.0
 
   return busyDifference / totalDifference * 100
+
+
+proc displayCpuInfo*(cpu: CpuInfo) =
+  echo fmt """
+  --------
+  CPU INFO
+  --------
+  Model -> {cpu.model}
+  Cores -> {cpu.cores}
+  Siblings -> {cpu.siblings}
+  """

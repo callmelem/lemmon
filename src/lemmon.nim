@@ -1,15 +1,22 @@
 import reader
-import std/[os, strformat]
+import std/[os, strformat, terminal]
+
+proc clearTerminal() =
+  setCursorPos(0, 0)
 
 when isMainModule:
-  echo("Hello, World!")
+
   let cpu = readCpuInfo()
-  cpu.displayCpuInfo()
+  var snapshotA = readCpuSnapshot()
+  eraseScreen()
+  while true:
+    os.sleep(1000)
+    let snapshotB = readCpuSnapshot()
+    let cpuUsagePercent = cpuUsage(snapshotA, snapshotB)
+    clearTerminal()
+    displayCpuInfo(cpu)
+    echo fmt "  CPU UTILISATION -> {cpuUsagePercent:.2f}%"
+    displayMemoryInfo(readMemoryInfo())
 
-  let snapshotA = readCpuSnapshot()
-  os.sleep(1000)
-  let snapshotB = readCpuSnapshot()
-
-  let cpuUsagePercent = cpuUsage(snapshotA, snapshotB)
-
-  echo fmt "{cpuUsagePercent:.2f}%"
+    stdout.flushFile()
+    snapshotA = snapshotB
