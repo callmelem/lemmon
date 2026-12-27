@@ -1,8 +1,8 @@
 # Package
 
-version       = "0.1.0"
+version       = "0.1.1"
 author        = "callmelem"
-description   = "A new awesome nimble package"
+description   = "Lightweight Linux System Monitor"
 license       = "MIT"
 srcDir        = "src"
 bin           = @["lemmon"]
@@ -11,3 +11,4 @@ bin           = @["lemmon"]
 # Dependencies
 
 requires "nim >= 2.4.4"
+requires "owlkettle == 3.1.0"

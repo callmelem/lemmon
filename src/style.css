@@ -1,0 +1,41 @@
+
+:root {
+ --lem-green: #a6e3a1;
+ --label-colour: #a6adc8;
+ --bg-col: #242429;
+}
+
+.info-card {
+    background: var(--bg-col);
+    border-radius: 12px;
+    padding: 16px;
+    outline: solid var(--lem-green) 2px;
+}
+
+.card-title {
+    color: var(--lem-green);
+    font-size: 18px;
+    font-weight: bold;
+
+}
+
+.stat-label {
+    color: var(--label-colour);
+    font-size: 16px;
+}
+
+.stat-value {
+    color: var(--lem-green);
+    font-size: 16px;
+}
+.menu-button {
+    color: var(--lem-green);
+    font-size: 16px;
+    padding: 8px;
+    font-weight: bold;
+    background-color: var(--bg-col);
+}
+
+.menu-button:hover {
+    border-bottom: var(--lem-green) 2px solid;
+}

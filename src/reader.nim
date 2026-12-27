@@ -25,21 +25,8 @@ proc percentage*(mem: MemoryInfo): float =
     return 0.0
   return mem.used / mem.total * 100
 
-proc kbToGb(kb: int): float =
+proc kibToGib*(kb: int): float =
   return (kb / 1024) / 1024
-
-proc displayMemoryInfo*(mem: MemoryInfo) =
-
-  echo fmt """
-  ------------
-  MEMORY STATS
-  ------------
-  Total -> {kbToGb(mem.total):.2f} GB
-  Available -> {kbToGb(mem.available):.2f} GB
-  Used -> {kbToGb(mem.used()):.2f} GB
-  Percentage Used -> {mem.percentage:.2f}%
-  """
-
 
 proc readMemoryInfo*(): MemoryInfo =
   var foundTotal = false
@@ -93,15 +80,7 @@ proc readCpuInfo*(): CpuInfo =
       return result
   raise newException(ValueError, "missing required cpuinfo fields")
 
-proc displayCpuInfo*(cpu: CpuInfo) =
-  echo fmt """
-  --------
-  CPU INFO
-  --------
-  Model -> {cpu.model}
-  Cores -> {cpu.cores}
-  Siblings -> {cpu.siblings}
-  """
+
 
 proc readCpuSnapshot*(): CpuSnapshot =
   for line in lines("/proc/stat"):
@@ -143,15 +122,7 @@ proc formatUptime*(uptime: int): string =
   fmt "{days} days, {hours} hrs, {minutes} mins, {seconds} sec"
 
 
-proc displayUptime*(uptime: int) =
-  let formattedString = formatUptime(uptime)
-  echo fmt """
-  ------
-  UPTIME
-  ------
-  Total Seconds -> {uptime}s
-  {formattedString}
-    """
+
 
 proc readHostname*(): string =
-  return readFile("/proc/sys/kernel/hostname")
+  return readFile("/proc/sys/kernel/hostname").strip()
