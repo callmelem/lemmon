@@ -1,36 +1,46 @@
-import std/strformat
-import std/strutils
+import std/[strformat, strutils, osproc]
 
 
-# MEMORY
+# MEMORY ------------------------------------------------------
 type
   MemoryInfo* = object
     total*: int
     available*: int
+    cached*: int
+    swapTotal*: int
+    swapFree*: int
 
-  CpuInfo* = object
-    model*: string
-    cores*: int
-    siblings*: int
+  MemoryField = enum
+    MemTotal
+    MemAvailable
+    MemCached
+    MemSwapTotal
+    MemSwapFree
 
-  CpuSnapshot* = object
-    total*: int64
-    idle*: int64
 
-proc used*(mem: MemoryInfo): int =
+proc usedMem*(mem: MemoryInfo): int =
   return mem.total - mem.available
 
-proc percentage*(mem: MemoryInfo): float =
+proc usedSwap*(mem: MemoryInfo): int =
+  return mem.swapTotal - mem.swapFree
+
+proc memPercentage*(mem: MemoryInfo): float =
   if mem.total == 0:
     return 0.0
-  return mem.used / mem.total * 100
+  return mem.usedMem() / mem.total * 100
+
+proc swapPercentage*(mem: MemoryInfo): float =
+  if mem.swapTotal == 0:
+    return 0.0
+  return mem.usedSwap() / mem.swapTotal * 100
 
 proc kibToGib*(kb: int): float =
   return (kb / 1024) / 1024
 
 proc readMemoryInfo*(): MemoryInfo =
-  var foundTotal = false
-  var foundAvailable = false
+  const required = {low(MemoryField)..high(MemoryField)}
+
+  var found: set[MemoryField]
 
   for line in lines("/proc/meminfo"):
     let splitLine = line.splitWhitespace()
@@ -39,23 +49,54 @@ proc readMemoryInfo*(): MemoryInfo =
     case splitLine[0]:
     of "MemTotal:":
       result.total = splitLine[1].parseInt()
-      foundTotal = true
+      found.incl(MemTotal)
     of "MemAvailable:":
       result.available = splitLine[1].parseInt()
-      foundAvailable = true
+      found.incl(MemAvailable)
+    of "Cached:":
+      result.cached = splitLine[1].parseInt()
+      found.incl(MemCached)
+    of "SwapTotal:":
+      result.swapTotal = splitLine[1].parseInt()
+      found.incl(MemSwapTotal)
+    of "SwapFree:":
+      result.swapFree = splitLine[1].parseInt()
+      found.incl(MemSwapFree)
     else:
       continue
-    if foundTotal and foundAvailable:
+    if required == found:
       return result
-  raise newException(ValueError, "missing required mem fields")
+  let missing = required - found
+  raise newException(ValueError, fmt "Missing required memory fields: {missing}")
 
 
-#CPU
+#CPU -------------------------------------------------------------
+
+type
+  CpuInfo* = object
+    model*: string
+    cores*: int
+    logicalProcessors*: int
+    cacheKib*: int
+    baseFrequencyKHz*: int
+
+  CpuSnapshot* = object
+    total*: int64
+    idle*: int64
+
+  CpuField = enum
+    ModelName
+    Cores
+    LogicalProcessors
+    Cache
+
 
 proc readCpuInfo*(): CpuInfo =
-  var foundModelName = false
-  var foundCores = false
-  var foundSiblings = false
+  var found: set[CpuField]
+  const required = {low(CpuField)..high(CpuField)}
+
+  result.baseFrequencyKHz = readFile("/sys/devices/system/cpu/cpu0/cpufreq/base_frequency").strip().parseInt()
+
   for line in lines("/proc/cpuinfo"):
     let splitLine = line.split(":")
     if splitLine.len < 2:
@@ -64,21 +105,29 @@ proc readCpuInfo*(): CpuInfo =
     case splitLine[0].strip():
     of "model name":
       result.model = splitLine[1].strip
-      foundModelName = true
+      found.incl(ModelName)
 
     of "cpu cores":
       result.cores = splitLine[1].strip().parseInt()
-      foundCores = true
+      found.incl(Cores)
 
     of "siblings":
-      result.siblings = splitLine[1].strip().parseInt()
-      foundSiblings = true
+      result.logicalProcessors = splitLine[1].strip().parseInt()
+      found.incl(LogicalProcessors)
+
+    of "cache size":
+      let parts = splitLine[1].splitWhitespace()
+      if parts.len < 2:
+        continue
+      result.cacheKib = parts[0].parseInt()
+      found.incl(Cache)
 
     else:
       continue
-    if foundModelName and foundCores and foundSiblings:
+    if required == found:
       return result
-  raise newException(ValueError, "missing required cpuinfo fields")
+  let missing = required - found
+  raise newException(ValueError, fmt "missing required fields: {missing}")
 
 
 
@@ -105,7 +154,60 @@ proc cpuUsage*(previous, current: CpuSnapshot): float =
 
   return busyDifference / totalDifference * 100
 
-  #UPTIME
+proc readCpuFrequency*(): float =
+  var total: float = 0
+  var count: int  = 0
+  for line in lines("/proc/cpuinfo"):
+    let splitLine = line.split(":")
+    if splitLine.len < 2:
+      continue
+    if splitLine[0].strip() == "cpu MHz":
+      total += splitLine[1].strip().parseFloat()
+      count += 1
+
+  if count == 0:
+    return 0.0
+  result = total / count.float
+
+proc khzToghz*(speedKHz: int): float =
+  return speedKHz / 1000000
+
+proc mhzToghz*(speedMHz: float): float =
+  return speedMHz / 1000
+
+
+
+  #SYSTEM INFO --------------------------------------------------
+
+type
+  SystemInfo* = object
+    operatingSystem*: string
+    kernel*: string
+    architecture*: string
+    manufacturer*: string
+    device*: string
+    hostname*: string
+
+proc readSystemInfo*(): SystemInfo =
+  for line in lines("/etc/os-release"):
+    let splitLine = line.split("=", maxsplit = 1)
+    if splitline.len < 2:
+      continue
+    if splitLine[0] == "PRETTY_NAME":
+      result.operatingSystem = splitLine[1].strip(chars = {'"'})
+      break
+
+  result.kernel = readFile("/proc/sys/kernel/osrelease").strip()
+  result.architecture = execProcess("uname -m").strip()
+  result.manufacturer = readFile("/sys/class/dmi/id/sys_vendor").strip()
+  result.device = readFile("/sys/class/dmi/id/product_name").strip()
+  result.hostname = readFile("/proc/sys/kernel/hostname").strip()
+
+
+
+
+
+
 proc readUptime*(): int =
   let contents = readFile("/proc/uptime")
   result = contents.splitWhitespace()[0].parseFloat().int()
@@ -120,9 +222,3 @@ proc formatUptime*(uptime: int): string =
   let seconds = remaining mod 60
 
   fmt "{days} days, {hours} hrs, {minutes} mins, {seconds} sec"
-
-
-
-
-proc readHostname*(): string =
-  return readFile("/proc/sys/kernel/hostname").strip()
